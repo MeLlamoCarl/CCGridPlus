@@ -8,7 +8,7 @@ BUNDLE_NAME = CCGridPlusPrefs
 CCGridPlusPrefs_FILES = CCGRootListController.m
 CCGridPlusPrefs_CFLAGS = -fobjc-arc
 CCGridPlusPrefs_FRAMEWORKS = UIKit
-CCGridPlusPrefs_PRIVATE_FRAMEWORKS = Preferences
+CCGridPlusPrefs_PRIVATE_FRAMEWORKS = Preferences FrontBoardServices SpringBoardServices
 CCGridPlusPrefs_INSTALL_PATH = /Library/PreferenceBundles
 
 include $(THEOS_MAKE_PATH)/bundle.mk

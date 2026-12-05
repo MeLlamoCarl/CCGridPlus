@@ -3,11 +3,20 @@
 #import <UIKit/UIKit.h>
 #import <Preferences/PSListController.h>
 #import <Preferences/PSSpecifier.h>
-#import <rootless.h>
-#import <spawn.h>
 
 static NSString *const kDomain = @"com.mellamocarl.ccgridplus";
 static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
+
+#define SBSRelaunchActionOptionsFadeToBlack 4
+
+@interface SBSRelaunchAction : NSObject
++ (instancetype)actionWithReason:(NSString *)reason options:(NSUInteger)options targetURL:(NSURL *)url;
+@end
+
+@interface FBSSystemService : NSObject
++ (instancetype)sharedService;
+- (void)sendActions:(NSSet *)actions withResult:(id)result;
+@end
 
 @interface PSSpecifier (CCGValues)
 - (void)setValues:(NSArray *)values titles:(NSArray *)titles;
@@ -43,11 +52,15 @@ static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
     return s;
 }
 
+// Same respring Settings-friendly tweaks use: SpringBoard relaunches through FrontBoard without
+// locking the device, then reopens this page in Settings.
 - (void)respring {
-    pid_t pid;
-    const char *path = ROOT_PATH("/usr/bin/killall");
-    const char *args[] = {"killall", "backboardd", NULL};
-    posix_spawn(&pid, path, NULL, NULL, (char *const *)args, NULL);
+    Class actionClass = NSClassFromString(@"SBSRelaunchAction");
+    Class serviceClass = NSClassFromString(@"FBSSystemService");
+    if (!actionClass || !serviceClass) return;
+    NSURL *returnURL = [NSURL URLWithString:@"prefs:root=CCGrid%2B"];
+    id action = [actionClass actionWithReason:@"RestartRenderServer" options:SBSRelaunchActionOptionsFadeToBlack targetURL:returnURL];
+    [[serviceClass sharedService] sendActions:[NSSet setWithObject:action] withResult:nil];
 }
 
 - (PSSpecifier *)groupNamed:(NSString *)name footer:(NSString *)footer {
@@ -67,14 +80,36 @@ static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
     [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[specifier propertyForKey:@"url"]] options:@{} completionHandler:nil];
 }
 
+// Header with the tweak's icon above the first section (the name is already in the navigation bar).
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    UIImage *icon = [UIImage imageNamed:@"header" inBundle:[NSBundle bundleForClass:self.class] compatibleWithTraitCollection:nil];
+    UIImageView *iconView = [[UIImageView alloc] initWithImage:icon];
+    iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    iconView.layer.cornerRadius = 16;
+    iconView.layer.cornerCurve = kCACornerCurveContinuous;
+    iconView.clipsToBounds = YES;
+
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 0, 120)];
+    [header addSubview:iconView];
+    [NSLayoutConstraint activateConstraints:@[
+        [iconView.widthAnchor constraintEqualToConstant:72],
+        [iconView.heightAnchor constraintEqualToConstant:72],
+        [iconView.centerXAnchor constraintEqualToAnchor:header.centerXAnchor],
+        [iconView.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+    ]];
+    self.table.tableHeaderView = header;
+}
+
 - (NSArray *)specifiers {
     if (!_specifiers) {
         NSMutableArray *specs = [NSMutableArray array];
         [specs addObject:[self groupNamed:nil footer:nil]];
         [specs addObject:[self switchNamed:@"Enabled" key:@"Enabled" default:YES]];
 
-        [specs addObject:[self groupNamed:@"Grid" footer:@"Size of the Control Center grid. If the screen is too small for your choice, CCGrid+ shrinks it to fit. Changes apply after a respring."]];
+        [specs addObject:[self groupNamed:@"Columns" footer:nil]];
         [specs addObject:[self segmentNamed:@"Columns" key:@"Columns" values:@[@4, @5, @6] default:@5]];
+        [specs addObject:[self groupNamed:@"Rows" footer:@"Size of the Control Center grid. Modules keep their stock size and spacing. Changes apply after a respring."]];
         [specs addObject:[self segmentNamed:@"Rows" key:@"Rows" values:@[@8, @9, @10] default:@9]];
         PSSpecifier *r = [PSSpecifier preferenceSpecifierNamed:@"Respring" target:self set:nil get:nil detail:nil cell:PSButtonCell edit:nil];
         r.buttonAction = @selector(respring);
