@@ -150,7 +150,7 @@ static void SizeForGridSize(NSString *name, NSInteger *w, NSInteger *h) {
 
 // Places every module on the grid it was saved with, the way iOS does (modules with a fixed
 // location first, the rest in reading order in the first free cells), then pins all of them
-// to the same row and column on the new grid. New columns and rows stay empty.
+// on the new grid, right-aligned. New columns (left) and rows (bottom) stay empty.
 static NSDictionary *RemapList(NSArray *icons, NSDictionary *meta, NSInteger newCols, NSInteger newRows, BOOL *changed) {
     NSInteger cols = [meta[@"fixedLocationsGridColumns"] integerValue] ?: 4;
     NSInteger rows = [meta[@"fixedLocationsGridRows"] integerValue] ?: 8;
@@ -193,9 +193,11 @@ static NSDictionary *RemapList(NSArray *icons, NSDictionary *meta, NSInteger new
         NSArray *rc = cell[icon[@"displayIdentifier"] ?: @""];
         if (!rc) continue;
         NSInteger w, h; SizeForGridSize(icon[@"gridSize"], &w, &h);
-        NSInteger r = [rc[0] integerValue], c = [rc[1] integerValue];
+        // The Control Center hangs from the right edge: added columns go on the left, so every
+        // module keeps its distance to the right edge. Added rows go at the bottom.
+        NSInteger r = [rc[0] integerValue], c = [rc[1] integerValue] + (newCols - cols);
         // Doesn't fit the new grid (it got smaller): let iOS place it.
-        if (c + w > newCols || r + h > newRows) continue;
+        if (c < 0 || c + w > newCols || r + h > newRows) continue;
         newFixed[icon[@"displayIdentifier"]] = @(r * newCols + c);
     }
     NSMutableDictionary *out = [meta mutableCopy];
