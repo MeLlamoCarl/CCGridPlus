@@ -88,6 +88,93 @@ static NSURL *RedirectedURL(NSURL *url) {
     return [NSURL fileURLWithPath:newPath];
 }
 
+#pragma mark - Keep modules in place when the grid changes
+
+// Cells a module takes, by the gridSize name iOS stores.
+static void SizeForGridSize(NSString *name, NSInteger *w, NSInteger *h) {
+    *w = 1; *h = 1;
+    if ([name isEqualToString:@"smallWide"]) *w = 2;
+    else if ([name isEqualToString:@"smallTall"]) *h = 2;
+    else if ([name isEqualToString:@"medium"]) { *w = 2; *h = 2; }
+    else if ([name isEqualToString:@"mediumTall"]) { *w = 2; *h = 4; }
+    else if ([name isEqualToString:@"large"]) { *w = 4; *h = 2; }
+    else if ([name isEqualToString:@"extraLarge"]) { *w = 4; *h = 4; }
+}
+
+// Places every module on the grid it was saved with, the way iOS does (modules with a fixed
+// location first, the rest in reading order in the first free cells), then pins all of them
+// to the same row and column on the new grid. New columns and rows stay empty.
+static NSDictionary *RemapList(NSArray *icons, NSDictionary *meta, NSInteger newCols, NSInteger newRows, BOOL *changed) {
+    NSInteger cols = [meta[@"fixedLocationsGridColumns"] integerValue] ?: 4;
+    NSInteger rows = [meta[@"fixedLocationsGridRows"] integerValue] ?: 8;
+    if (cols == newCols && rows == newRows) return meta;
+
+    NSDictionary *fixed = meta[@"fixedLocations"] ?: @{};
+    NSInteger maxRows = rows + 64; // room for overflow while flowing
+    NSMutableData *taken = [NSMutableData dataWithLength:cols * maxRows];
+    char *grid = taken.mutableBytes;
+    NSMutableDictionary *cell = [NSMutableDictionary dictionary];
+
+    BOOL (^fits)(NSInteger, NSInteger, NSInteger, NSInteger) = ^BOOL(NSInteger r, NSInteger c, NSInteger w, NSInteger h) {
+        if (c + w > cols || r + h > maxRows) return NO;
+        for (NSInteger y = r; y < r + h; y++) for (NSInteger x = c; x < c + w; x++) if (grid[y * cols + x]) return NO;
+        return YES;
+    };
+    void (^mark)(NSInteger, NSInteger, NSInteger, NSInteger) = ^(NSInteger r, NSInteger c, NSInteger w, NSInteger h) {
+        for (NSInteger y = r; y < r + h; y++) for (NSInteger x = c; x < c + w; x++) grid[y * cols + x] = 1;
+    };
+
+    for (NSDictionary *icon in icons) {
+        NSNumber *index = fixed[icon[@"displayIdentifier"] ?: @""];
+        if (!index) continue;
+        NSInteger w, h; SizeForGridSize(icon[@"gridSize"], &w, &h);
+        NSInteger r = index.integerValue / cols, c = index.integerValue % cols;
+        if (fits(r, c, w, h)) { mark(r, c, w, h); cell[icon[@"displayIdentifier"]] = @[@(r), @(c)]; }
+    }
+    for (NSDictionary *icon in icons) {
+        NSString *ident = icon[@"displayIdentifier"];
+        if (!ident || cell[ident]) continue;
+        NSInteger w, h; SizeForGridSize(icon[@"gridSize"], &w, &h);
+        for (NSInteger i = 0; i < cols * maxRows && !cell[ident]; i++) {
+            NSInteger r = i / cols, c = i % cols;
+            if (fits(r, c, w, h)) { mark(r, c, w, h); cell[ident] = @[@(r), @(c)]; }
+        }
+    }
+
+    NSMutableDictionary *newFixed = [NSMutableDictionary dictionary];
+    for (NSDictionary *icon in icons) {
+        NSArray *rc = cell[icon[@"displayIdentifier"] ?: @""];
+        if (!rc) continue;
+        NSInteger w, h; SizeForGridSize(icon[@"gridSize"], &w, &h);
+        NSInteger r = [rc[0] integerValue], c = [rc[1] integerValue];
+        // Doesn't fit the new grid (it got smaller): let iOS place it.
+        if (c + w > newCols || r + h > newRows) continue;
+        newFixed[icon[@"displayIdentifier"]] = @(r * newCols + c);
+    }
+    NSMutableDictionary *out = [meta mutableCopy];
+    out[@"fixedLocations"] = newFixed;
+    out[@"fixedLocationsGridColumns"] = @(newCols);
+    out[@"fixedLocationsGridRows"] = @(newRows);
+    *changed = YES;
+    return out;
+}
+
+static void RemapLayoutFile(NSString *path) {
+    NSMutableDictionary *state = [[NSDictionary dictionaryWithContentsOfFile:path] mutableCopy];
+    NSArray *lists = state[@"iconLists"], *listIDs = state[@"listUniqueIdentifiers"];
+    if (![lists isKindOfClass:NSArray.class] || ![listIDs isKindOfClass:NSArray.class] || lists.count != listIDs.count) return;
+
+    NSMutableDictionary *metadata = [state[@"listMetadata"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    BOOL changed = NO;
+    for (NSUInteger i = 0; i < lists.count; i++) {
+        NSDictionary *meta = metadata[listIDs[i]] ?: @{};
+        metadata[listIDs[i]] = RemapList(lists[i], meta, MAX(gColumns, 4), MAX(gRows, 8), &changed);
+    }
+    if (!changed) return;
+    state[@"listMetadata"] = metadata;
+    [state writeToFile:path atomically:YES];
+}
+
 %hook SBIconModelPropertyListFileStore
 - (id)initWithIconStateURL:(NSURL *)current desiredIconStateURL:(NSURL *)desired {
     if (Active()) {
@@ -97,7 +184,11 @@ static NSURL *RedirectedURL(NSURL *url) {
     return %orig(current, desired);
 }
 - (id)_load:(NSURL *)url error:(NSError **)error {
-    return %orig(Active() ? RedirectedURL(url) : url, error);
+    if (Active()) {
+        url = RedirectedURL(url);
+        if ([url.lastPathComponent hasSuffix:@"-CCGridPlus.plist"]) RemapLayoutFile(url.path);
+    }
+    return %orig(url, error);
 }
 - (BOOL)_save:(id)state url:(NSURL *)url error:(NSError **)error {
     return %orig(state, Active() ? RedirectedURL(url) : url, error);
