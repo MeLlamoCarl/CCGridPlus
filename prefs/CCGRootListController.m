@@ -71,6 +71,19 @@ static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
     return value ?: [specifier propertyForKey:@"default"];
 }
 
+// Largest grid that fits this device, measured by the tweak in SpringBoard.
+- (NSUInteger)limit:(NSString *)key fallback:(NSUInteger)fallback {
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kDomain);
+    id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kDomain));
+    return value ? [value unsignedIntegerValue] : fallback;
+}
+
+- (NSArray *)rangeFrom:(NSUInteger)from to:(NSUInteger)to {
+    NSMutableArray *values = [NSMutableArray array];
+    for (NSUInteger v = from; v <= MAX(from, to); v++) [values addObject:@(v)];
+    return values;
+}
+
 - (void)respring {
     Class actionClass = NSClassFromString(@"SBSRelaunchAction");
     Class serviceClass = NSClassFromString(@"FBSSystemService");
@@ -125,9 +138,9 @@ static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
         [specs addObject:[self switchNamed:@"Enabled" key:@"Enabled" default:YES]];
 
         [specs addObject:[self groupNamed:@"Columns" footer:nil]];
-        [specs addObject:[self segmentNamed:@"Columns" key:@"Columns" values:@[@4, @5, @6] default:@5]];
-        [specs addObject:[self groupNamed:@"Rows" footer:@"Size of the Control Center grid. Modules keep their stock size and spacing. Changes apply after a respring."]];
-        [specs addObject:[self segmentNamed:@"Rows" key:@"Rows" values:@[@8, @9, @10] default:@9]];
+        [specs addObject:[self segmentNamed:@"Columns" key:@"Columns" values:[self rangeFrom:4 to:[self limit:@"MaxColumns" fallback:6]] default:@5]];
+        [specs addObject:[self groupNamed:@"Rows" footer:[NSString stringWithFormat:@"Up to %lu columns and %lu rows fit on this device. Modules keep their stock size and spacing. Changes apply after a respring.", (unsigned long)[self limit:@"MaxColumns" fallback:6], (unsigned long)[self limit:@"MaxRows" fallback:10]]]];
+        [specs addObject:[self segmentNamed:@"Rows" key:@"Rows" values:[self rangeFrom:8 to:[self limit:@"MaxRows" fallback:10]] default:@9]];
         PSSpecifier *r = [PSSpecifier preferenceSpecifierNamed:@"Respring" target:self set:nil get:nil detail:nil cell:PSButtonCell edit:nil];
         r.buttonAction = @selector(respring);
         [specs addObject:r];

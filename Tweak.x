@@ -16,12 +16,36 @@ static id PrefValue(NSString *key) {
     return CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kDomain));
 }
 
+// Largest grid that fits this screen, worked out from the Control Center's own cell size,
+// spacing and margins. The same layout is used in portrait and landscape, so both limits
+// come from the short side of the screen.
+static NSUInteger gMaxColumns = 6;
+static NSUInteger gMaxRows = 10;
+static CGFloat const kTopReserve = 60;     // status area above the grid
+static CGFloat const kBottomReserve = 100; // "Add a Control" button and home indicator
+
+static void ComputeLimits(CGFloat cell, CGFloat spacingX, CGFloat spacingY, UIEdgeInsets insets) {
+    CGRect b = UIScreen.mainScreen.bounds;
+    CGFloat shortSide = MIN(b.size.width, b.size.height);
+    CGFloat w = shortSide - insets.left - insets.right;
+    CGFloat h = shortSide - kTopReserve - insets.top - kBottomReserve;
+    gMaxColumns = MAX((NSUInteger)floor((w + spacingX) / (cell + spacingX)), 4);
+    gMaxRows = MAX((NSUInteger)floor((h + spacingY) / (cell + spacingY)), 8);
+}
+
 static void LoadPrefs(void) {
     CFPreferencesAppSynchronize((__bridge CFStringRef)kDomain);
     id e = PrefValue(@"Enabled"), c = PrefValue(@"Columns"), r = PrefValue(@"Rows");
     gEnabled = e ? [e boolValue] : YES;
-    gColumns = MIN(MAX(c ? [c unsignedIntegerValue] : 5, 4), 6);
-    gRows = MIN(MAX(r ? [r unsignedIntegerValue] : 9, 8), 10);
+    gColumns = MIN(MAX(c ? [c unsignedIntegerValue] : 5, 4), gMaxColumns);
+    gRows = MIN(MAX(r ? [r unsignedIntegerValue] : 9, 8), gMaxRows);
+}
+
+// Tell the Settings panel how many columns and rows fit on this device.
+static void PublishLimits(void) {
+    CFPreferencesSetAppValue(CFSTR("MaxColumns"), (__bridge CFNumberRef)@(gMaxColumns), (__bridge CFStringRef)kDomain);
+    CFPreferencesSetAppValue(CFSTR("MaxRows"), (__bridge CFNumberRef)@(gMaxRows), (__bridge CFStringRef)kDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kDomain);
 }
 
 static BOOL IsPad(void) {
@@ -38,8 +62,31 @@ static NSUInteger Rows(NSUInteger orig) { return MAX(orig, gRows); }
 
 %group Grid
 
+typedef struct { CGSize size; CGFloat scale; CGFloat continuousCornerRadius; } CCGIconImageInfo;
+@interface NSObject (CCGLayout)
+- (CGSize)iconSpacingForOrientation:(NSInteger)o;
+- (UIEdgeInsets)layoutInsetsForOrientation:(NSInteger)o;
+- (CCGIconImageInfo)iconImageInfo;
+@end
+
+// Measures the real layout the first time iOS uses it (after launch), and publishes the
+// limits for the Settings panel. They apply from the next respring.
+static void MeasureOnce(id layoutObject) {
+    static BOOL done = NO;
+    if (done) return;
+    done = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        CCGIconImageInfo info = [layoutObject iconImageInfo];
+        CGSize spacing = [layoutObject iconSpacingForOrientation:1];
+        if (info.size.width > 0 && spacing.width > 0)
+            ComputeLimits(info.size.width, spacing.width, spacing.height, [layoutObject layoutInsetsForOrientation:1]);
+        PublishLimits();
+    });
+}
+
 %hook CCGIconListLayout
 - (NSUInteger)numberOfColumnsForOrientation:(NSInteger)orientation {
+    MeasureOnce(self);
     NSUInteger o = %orig;
     return Active() ? Columns(o) : o;
 }
@@ -206,6 +253,13 @@ static void RemapLayoutFile(NSString *path) {
     Class loader = objc_getClass("ControlCenterUI.ControlsIconModelLoader");
     // iOS 18 Control Center on iPad only; anything else stays untouched.
     if (!layout || !loader || !IsPad()) return;
+    // Measure a stock layout before any hook is active.
+    // Until the first measurement, the limits stay at 6 columns and 10 rows.
+    // Use the limits measured on a previous launch, if any (see MeasureOnce).
+    id savedCols = PrefValue(@"MaxColumns"), savedRows = PrefValue(@"MaxRows");
+    if (savedCols && savedRows) { gMaxColumns = [savedCols unsignedIntegerValue]; gMaxRows = [savedRows unsignedIntegerValue]; }
+    LoadPrefs();
+
     %init(Grid, CCGIconListLayout = layout, CCGIconModelLoader = loader);
     %init;
 }
