@@ -60,11 +60,11 @@ static NSUInteger Rows(NSUInteger orig) { return MAX(orig, gRows); }
 }
 - (NSUInteger)iconModel:(id)model maxColumnCountForListInRootFolderWithInterfaceOrientation:(NSInteger)orientation {
     NSUInteger o = %orig;
-    return Active() ? MAX(o, gColumns) : o;
+    return Active() ? gColumns : o;
 }
 - (NSUInteger)iconModel:(id)model maxRowCountForListInRootFolderWithInterfaceOrientation:(NSInteger)orientation {
     NSUInteger o = %orig;
-    return Active() ? MAX(o, gRows) : o;
+    return Active() ? gRows : o;
 }
 %end
 

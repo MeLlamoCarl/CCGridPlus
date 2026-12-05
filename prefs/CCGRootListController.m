@@ -54,6 +54,23 @@ static NSString *const kPrefsChanged = @"com.mellamocarl.ccgridplus/prefs";
 
 // Same respring Settings-friendly tweaks use: SpringBoard relaunches through FrontBoard without
 // locking the device, then reopens this page in Settings.
+// Write every change straight to CFPreferences so SpringBoard reads it after the respring.
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    [super setPreferenceValue:value specifier:specifier];
+    NSString *key = [specifier propertyForKey:@"key"];
+    if (!key) return;
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, (__bridge CFStringRef)kDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kDomain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge CFStringRef)kPrefsChanged, NULL, NULL, YES);
+}
+
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kDomain);
+    id value = key ? CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)kDomain)) : nil;
+    return value ?: [specifier propertyForKey:@"default"];
+}
+
 - (void)respring {
     Class actionClass = NSClassFromString(@"SBSRelaunchAction");
     Class serviceClass = NSClassFromString(@"FBSSystemService");
