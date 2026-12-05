@@ -10,9 +10,20 @@
 
 Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iOS.
 
+<p align="center">
+  <img src="docs/images/cc-landscape.png" width="640" alt="Control Center with an 11×10 grid in landscape">
+</p>
+<p align="center">
+  <img src="docs/images/cc-portrait.png" width="300" alt="Control Center with an 11×10 grid in portrait">
+  <img src="docs/images/edit-landscape.png" width="420" alt="Editing the larger grid">
+</p>
+<p align="center">
+  <img src="docs/images/settings.png" width="520" alt="CCGrid+ settings">
+</p>
+
 ## Features
 
-- **Bigger grid**: choose 4, 5 or 6 columns and 8, 9 or 10 rows (stock iOS is 4×8).
+- **Bigger grid**: as many columns and rows as fit your iPad (stock iOS is 4×8). CCGrid+ measures the Control Center on each device, so an 11" iPad Pro gets up to 11 columns and 10 rows, and larger iPads get more.
 - **Stock look**: modules keep their original size and spacing; the grid simply grows.
 - **Modules stay put**: added columns appear on the left and added rows at the bottom, so your modules keep their place against the right edge and the new cells stay empty. If you shrink the grid, modules that no longer fit are moved to free cells.
 - **Separate layout**: while CCGrid+ is enabled, the Control Center uses its own saved layout. Your stock 4×8 layout is never touched, so it is still there when you boot without the jailbreak or disable the tweak.
