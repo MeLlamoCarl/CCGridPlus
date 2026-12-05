@@ -204,6 +204,8 @@ static void RemapLayoutFile(NSString *path) {
 
     Class layout = objc_getClass("ControlCenterUI.IconListLayout");
     Class loader = objc_getClass("ControlCenterUI.ControlsIconModelLoader");
-    if (layout && loader) %init(Grid, CCGIconListLayout = layout, CCGIconModelLoader = loader);
+    // iOS 18 Control Center on iPad only; anything else stays untouched.
+    if (!layout || !loader || !IsPad()) return;
+    %init(Grid, CCGIconListLayout = layout, CCGIconModelLoader = loader);
     %init;
 }

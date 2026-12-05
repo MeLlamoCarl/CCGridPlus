@@ -10,6 +10,19 @@
 
 Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iOS.
 
+## Features
+
+- **Bigger grid**: choose 4, 5 or 6 columns and 8, 9 or 10 rows (stock iOS is 4×8).
+- **Stock look**: modules keep their original size and spacing; the grid simply grows.
+- **Modules stay put**: when you add columns or rows, every module keeps its row and column and the new cells stay empty. If you shrink the grid, modules that no longer fit are moved to free cells.
+- **Separate layout**: while CCGrid+ is enabled, the Control Center uses its own saved layout. Your stock 4×8 layout is never touched, so it is still there when you boot without the jailbreak or disable the tweak.
+- **Works with [CCSupport](https://github.com/opa334/CCSupport)** and its third-party modules (not required).
+- **Respring without the passcode**: the Respring button in Settings keeps the device unlocked and brings you back to the CCGrid+ page.
+
+## Usage
+
+Open **Settings → CCGrid+**, pick the columns and rows, and tap **Respring**. Then edit the Control Center as usual (long-press an empty area) to fill the new cells.
+
 ## Installation
 
 Add my repo to Sileo, Zebra or Cydia on your iPhone, iPad or iPod touch and install **CCGrid+**:
@@ -22,8 +35,8 @@ You can also download the `.deb` from [Releases](https://github.com/MeLlamoCarl/
 
 ## Requirements
 
-- iOS 15 or later.
-- Rootless or rootful jailbreak.
+- iPad on iOS 18 or later (it does nothing on iPhone).
+- Rootless or rootful jailbreak. Tested on an iPad Pro 11" with iOS 18.6 and Dopamine (rootless); the rootful build has not been tested on a device.
 
 ## Building
 

@@ -1,4 +1,4 @@
-TARGET := iphone:clang:latest:15.0
+TARGET := iphone:clang:latest:18.0
 ARCHS = arm64 arm64e
 # Rootless by default; "make package FINALPACKAGE=1 ROOTFUL=1" builds the rootful package.
 ifneq ($(ROOTFUL),1)
