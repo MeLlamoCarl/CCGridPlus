@@ -8,7 +8,7 @@
   <a href="https://mellamocarl.github.io/repo/add/cydia/"><img src="https://img.shields.io/badge/Add_to-Cydia-A0522D?style=for-the-badge" alt="Add to Cydia"></a>
 </p>
 
-Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iOS.
+Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iPadOS.
 
 <p align="center">
   <img src="docs/images/cc-landscape.png" width="640" alt="Control Center with an 11×10 grid in landscape">
@@ -23,7 +23,7 @@ Expands the iPad Control Center grid with more columns and rows, keeping a separ
 
 ## Features
 
-- **Bigger grid**: as many columns and rows as fit your iPad (stock iOS is 4×8). CCGrid+ measures the Control Center on each device, so an 11" iPad Pro gets up to 11 columns and 10 rows, and larger iPads get more.
+- **Bigger grid**: as many columns and rows as fit your iPad (stock iPadOS is 4×8). CCGrid+ measures the Control Center on each device, so an 11" iPad Pro gets up to 11 columns and 10 rows, and larger iPads get more.
 - **Stock look**: modules keep their original size and spacing; the grid simply grows.
 - **Modules stay put**: added columns appear on the left and added rows at the bottom, so your modules keep their place against the right edge and the new cells stay empty. If you shrink the grid, modules that no longer fit are moved to free cells.
 - **Separate layout**: while CCGrid+ is enabled, the Control Center uses its own saved layout. Your stock 4×8 layout is never touched, so it is still there when you boot without the jailbreak or disable the tweak.
@@ -46,8 +46,8 @@ You can also download the `.deb` from [Releases](https://github.com/MeLlamoCarl/
 
 ## Requirements
 
-- iPad on iOS 18 or later (it does nothing on iPhone).
-- Rootless or rootful jailbreak. Tested on an iPad Pro 11" with iOS 18.6 and Dopamine (rootless); the rootful build has not been tested on a device.
+- iPad on iPadOS 18 or later (it does nothing on iPhone).
+- Rootless or rootful jailbreak. Tested on an iPad Pro 11" with iPadOS 18.6 and Dopamine (rootless); the rootful build has not been tested on a device.
 
 ## Building
 

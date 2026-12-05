@@ -1,8 +1,8 @@
 Package: com.mellamocarl.ccgridplus
 Name: CCGrid+
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
-Description: Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iOS.
+Description: Expands the iPad Control Center grid with more columns and rows, keeping a separate layout from stock iPadOS.
 Maintainer: MeLlamoCarl
 Author: MeLlamoCarl
 Section: Tweaks
